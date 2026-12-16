@@ -14,6 +14,7 @@ import { STRUCTURED_AGENT_SESSION_CLOSE_METHOD } from './conversation/structured
 import { STRUCTURED_AGENT_SESSION_DELETE_METHOD } from './conversation/structured-agent-session-delete-method'
 import { STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD } from './subscriptions/structured-agent-session-subscribe-method'
 import { STRUCTURED_AGENT_SESSION_LIVE_TEXT_SHOWN_METHOD } from './subscriptions/structured-agent-session-live-text-shown-method'
+import { STRUCTURED_AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_METHOD } from './subscriptions/structured-agent-session-prompt-suggestion-composer-method'
 import {
   clientReadsCurrentRequests,
   STRUCTURED_AGENT_SESSION_CURRENT_REQUESTS_METHODS
@@ -257,6 +258,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
   }),
   STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD,
   STRUCTURED_AGENT_SESSION_LIVE_TEXT_SHOWN_METHOD,
+  STRUCTURED_AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_METHOD,
   defineMethod({
     name: 'agentSession.unsubscribe',
     permission: 'workspace',

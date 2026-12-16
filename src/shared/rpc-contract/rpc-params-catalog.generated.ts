@@ -1128,6 +1128,7 @@ import {
 } from './structured-agent-session/structured-agent-session-send-recorded-params'
 import {
   LiveTextShownParams,
+  PromptSuggestionComposerEmptyParams,
   SubscribeParams
 } from './structured-agent-session/structured-agent-session-subscribe-params'
 import { CancelUsageLimitContinueParams } from './structured-agent-session/usage-limit-continue-params'
@@ -1397,6 +1398,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.mcpAppSetModelContext': AgentSessionMcpAppModelContextParams,
   'agentSession.modelCatalog': ModelCatalogParams,
   'agentSession.options': OptionsParams,
+  'agentSession.promptSuggestionComposerEmpty': PromptSuggestionComposerEmptyParams,
   'agentSession.queuedMessageDelete': QueuedMessageActionParams,
   'agentSession.queuedMessageEditHold': QueuedMessageEditHoldParams,
   'agentSession.queuedMessageMove': QueuedMessageMoveParams,

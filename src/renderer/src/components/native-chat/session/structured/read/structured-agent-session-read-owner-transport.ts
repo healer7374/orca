@@ -1,6 +1,14 @@
 import type { AgentProviderSessionMetadata } from '../../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { startStructuredAgentSessionReadTransport } from './structured-agent-session-read-transport'
-import { nativeChatShowsPromptSuggestions } from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import {
+  nativeChatShowsPromptSuggestions,
+  nativeChatUsesPromptSuggestionFallback
+} from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { structuredAgentSessionDraftScopeKey } from '../../../drafts/native-chat-draft-scope'
+import {
+  readNativeChatComposerDraft,
+  subscribeToNativeChatComposerDraft
+} from '../../../drafts/native-chat-composer-draft-store'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { StructuredAgentSessionAction } from '../../../../../../../shared/agent-session/view/live-read/structured-agent-session-reducer'
 import type { createReadOwnerCommandCredit } from './structured-agent-session-read-owner-command-credit'
@@ -54,8 +62,23 @@ export function createReadOwnerTransport(
     if (getSnapshot().state.epoch === null) {
       apply({ type: 'loading' })
     }
+    const settings = effects.getState().settings
+    const showsPromptSuggestions = nativeChatShowsPromptSuggestions(settings)
+    const scopeKey = structuredAgentSessionDraftScopeKey(sessionId)
+    const promptSuggestionComposer =
+      showsPromptSuggestions && nativeChatUsesPromptSuggestionFallback(settings)
+        ? {
+            empty: () => {
+              const draft = readNativeChatComposerDraft(scopeKey)
+              return draft.text === '' && draft.images.length === 0
+            },
+            subscribeEmpty: (changed: () => void) =>
+              subscribeToNativeChatComposerDraft(scopeKey, changed)
+          }
+        : undefined
     const transport = startStructuredAgentSessionReadTransport({
-      showsPromptSuggestions: nativeChatShowsPromptSuggestions(effects.getState().settings),
+      showsPromptSuggestions,
+      ...(promptSuggestionComposer ? { promptSuggestionComposer } : {}),
       replyText: getReplyText(),
       subscribeRetryNow: effects.subscribeRetryNow,
       applyRequests: apply,

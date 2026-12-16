@@ -50,13 +50,8 @@ export class StructuredAgentSessionClientDelivery {
   readonly requestFailures
   private readonly sendSettlement
   private readonly commandReads = createStructuredAgentSessionCommandReads(() => this.deps())
-  private readonly journalObservers = new StructuredAgentSessionJournalObservers(
-    (sessionId, error) =>
-      this.deps().logger.warn('observing a journal publication failed', {
-        scope: 'journal-delivery',
-        sessionId,
-        error
-      })
+  private readonly journalObservers = new StructuredAgentSessionJournalObservers((sessionId, err) =>
+    this.warn('journal-delivery', 'observing a journal publication failed', sessionId, err)
   )
 
   constructor(
@@ -127,11 +122,16 @@ export class StructuredAgentSessionClientDelivery {
       readWorkFrame: (sessionId, journal, rows) =>
         this.statusFeed.journalProjection.workFrame(sessionId, journal, rows),
       onPromptSuggestionInterest: (sessionId, wanted) =>
-        this.deps().adapter.promptSuggestionInterestChanged?.(sessionId, wanted)
+        this.deps().adapter.promptSuggestionInterestChanged?.(sessionId, wanted),
+      onFallbackPromptSuggestionInterest: (sessionId, wanted) =>
+        this.deps().promptSuggestionFallback?.fallbackInterestChanged(sessionId, wanted),
+      onNativePromptSuggestion: (sessionId) =>
+        this.deps().promptSuggestionFallback?.nativeSuggestionArrived(sessionId)
     })
   }
 
   watchAtRestCommands(adapter: StructuredAgentSessionHostDeps['adapter']): void {
+    this.deps().promptSuggestionFallback?.bindDelivery?.(this.subscribers.promptSuggestions)
     this.stopAtRestCommandUpdates =
       adapter.atRestCommands?.onChange((change) =>
         this.subscribers.republishCommands(
@@ -217,11 +217,7 @@ export class StructuredAgentSessionClientDelivery {
     try {
       this.requestFailures.generationEnded(sessionId, { settled: options.settled })
     } catch (error) {
-      this.deps().logger.warn('observing a request death failed', {
-        scope: 'request-outcomes',
-        sessionId,
-        error
-      })
+      this.warn('request-outcomes', 'observing a request death failed', sessionId, error)
     }
     // Invalidate cached work before every reader re-derives.
     session.operationalRevision = (session.operationalRevision ?? 0) + 1
@@ -275,6 +271,7 @@ export class StructuredAgentSessionClientDelivery {
 
   /** Closing handles retains session-list rows; agent-status retains them only while tabs need them. */
   closeSession(sessionId: string, options: { listed: boolean }): void {
+    this.deps().promptSuggestionFallback?.close(sessionId)
     this.subscribers.contextUsage.publish(sessionId, null)
     this.publications?.publish(sessionId, 'detach')
     this.requestFailures.forget(sessionId)
@@ -337,5 +334,9 @@ export class StructuredAgentSessionClientDelivery {
       throw new AgentSessionRefusalError(AGENT_SESSION_NOT_ATTACHED)
     }
     return journal
+  }
+
+  private warn(scope: string, message: string, sessionId: string, error: unknown): void {
+    this.deps().logger.warn(message, { scope, sessionId, error })
   }
 }

@@ -17,6 +17,14 @@ const SubscribeCapabilities = lazyZodSchema(() =>
         // The viewer's report sequence, so a report older than this one is ignored.
         seq: z.number().int().nonnegative()
       })
+      .optional(),
+    // Whether this reader's composer is empty, updated on empty <-> non-empty transitions via `agentSession.promptSuggestionComposerEmpty`.
+    promptSuggestionComposer: z
+      .object({
+        id: z.string().min(16).max(64),
+        empty: z.boolean(),
+        seq: z.number().int().nonnegative()
+      })
       .optional()
   })
 )
@@ -40,6 +48,18 @@ export const LiveTextShownParams = lazyZodSchema(() =>
       viewerId: z.string().min(16).max(64),
       shown: z.boolean(),
       // Increases with each report from this viewer; an older one arriving late is ignored.
+      seq: z.number().int().nonnegative()
+    })
+    .strict()
+)
+
+/** A prompt-suggestion reader reporting whether its composer is empty or non-empty. */
+export const PromptSuggestionComposerEmptyParams = lazyZodSchema(() =>
+  z
+    .object({
+      sessionId: SessionId,
+      viewerId: z.string().min(16).max(64),
+      empty: z.boolean(),
       seq: z.number().int().nonnegative()
     })
     .strict()

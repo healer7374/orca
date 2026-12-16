@@ -1161,6 +1161,19 @@
         "turnOn": "開啟",
         "turnOff": "關閉",
         "toggle": "預設使用聊天介面"
+      },
+      "promptSuggestions": {
+        "saveFailed": "無法儲存建議的提示詞設定。",
+        "configuredCliAgent": "使用已設定的 CLI 代理程式（{{agent}}）",
+        "configuredCliAgentUnknown": "使用已設定的 CLI 代理程式",
+        "useChatAgent": "使用聊天的代理程式",
+        "fallbackTitle": "為 Antigravity 及其他代理程式建議後續提示詞",
+        "fallbackDescription": "針對不支援原生預測的代理程式，在每輪回應結束後透過輔助模型或自訂命令選擇性地發起一次請求。每次猜測都是一次額外請求，會計入所選提供者的用量並可能產生費用。",
+        "customCommandDescription": "由「自訂命令」方案共用。使用 {prompt} 傳入輸入內容，或省略以使用 stdin。",
+        "clearCliArguments": "清除 CLI 引數即可改用各聊天的代理程式。",
+        "cliArgumentsPlaceholder": "已設定之建議代理程式的選用引數",
+        "recipe": "建議的提示詞",
+        "recipeDescription": "在不支援原生預測的代理程式完成回合後，建議一則簡短的後續提示詞。"
       }
     },
     "terminal": {
@@ -27212,7 +27225,9 @@
       "linkedIssue": "與此工作區連結的 GitHub 議題編號。未連結 GitHub 議題時為空白（包括連結至 GitLab 的工作區）。建議使用包含指示的範本：未連結時，單獨使用「Fixes #{linkedIssue}」會變成「Fixes #」。",
       "patch": "此分支相較於基底分支的差異，用於產生 PR 詳細資訊。",
       "stagedFiles": "以換行分隔的已暫存檔案清單，用於產生提交訊息。",
-      "stagedPatch": "用於產生提交訊息的已暫存 Git 修補檔。"
+      "stagedPatch": "用於產生提交訊息的已暫存 Git 修補檔。",
+      "lastUserPrompt": "發起最近一回合的使用者訊息。",
+      "lastAssistantMessage": "最近一次已完成回合中的代理程式回應。"
     },
     "textGeneration": {
       "errors": {
@@ -27300,7 +27315,10 @@
         "agentCannotGenerateDictationCleanup": "代理程式「{{agent}}」不支援聽寫整理。支援的代理程式：{{agents}}，也可選擇「自訂命令」。",
         "agentAccountPrepareFailed": "無法準備所選代理程式帳戶來產生提交訊息。",
         "branchNameEmptyAfterSanitization": "產生的分支名稱在清理後為空白。",
-        "dictationReturnedNoText": "{{agent}} 未傳回任何文字。"
+        "dictationReturnedNoText": "{{agent}} 未傳回任何文字。",
+        "commandTemplateEmptyPromptSuggestion": "建議的提示詞命令範本為空白。",
+        "promptSuggestionAgentUnsupported": "請在「設定 -> 聊天 -> 建議的提示詞」中選擇支援的代理程式。支援的代理程式：{{agents}}，也可選擇「自訂命令」。",
+        "agentCannotGeneratePromptSuggestion": "代理程式「{{agent}}」不支援建議的提示詞。支援的代理程式：{{agents}}，也可選擇「自訂命令」。"
       },
       "enableSourceControlAi": "請在「設定 -> Git」中啟用原始碼控制 AI。",
       "chooseBaseBranch": "產生前請先選擇基礎分支。",

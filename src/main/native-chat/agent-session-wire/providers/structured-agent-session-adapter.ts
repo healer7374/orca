@@ -335,6 +335,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     accountHome: AgentSessionAccountHome
     prompt: string
     shouldExecute?: () => boolean
+    signal?: AbortSignal
   }): Promise<string | null>
   /** Copy the provider conversation without changing the chat’s ID; omit for CLI-based forks. */
   copyConversation?(

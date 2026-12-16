@@ -1,3 +1,4 @@
+import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { StructuredAgentSessionReplyTextInterest } from './structured-agent-session-read-owner-contract'
 import { startStructuredAgentSessionLiveRead } from '../../../../../../../shared/agent-session/view/live-read/structured-agent-session-live-read'
 import {
@@ -6,11 +7,11 @@ import {
 } from '../../../../../../../shared/agent-session/view/live-read/agent-session-text-append'
 import {
   AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
+  AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_RUNTIME_CAPABILITY,
   AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY,
   AGENT_SESSION_TEXT_APPEND_RUNTIME_CAPABILITY,
   AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY
 } from '../../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
-import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { subscribeStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-subscriptions'
 import { runtimeEnvironmentSupportsCapabilities } from '@/runtime/rpc/compatibility/runtime-capability-proof'
@@ -26,6 +27,7 @@ function environmentSubscribeAsks(environmentId: string): {
   textAppend: Promise<AgentSessionTextAppendCapabilities | null>
   promptSuggestions: Promise<boolean>
   liveTextViewer: Promise<boolean>
+  promptSuggestionComposer: Promise<boolean>
 } {
   const supported = runtimeEnvironmentSupportsCapabilities(
     environmentId,
@@ -33,33 +35,49 @@ function environmentSubscribeAsks(environmentId: string): {
       AGENT_SESSION_TEXT_APPEND_RUNTIME_CAPABILITY,
       AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY,
       AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY,
-      AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY
+      AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
+      AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_RUNTIME_CAPABILITY
     ],
     undefined,
     // A host from before live text keeps its cached answer: reopening chats doesn't re-ask it.
-    [AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY]
-  ).catch(() => [false, false, false, false])
+    [
+      AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
+      AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_RUNTIME_CAPABILITY
+    ]
+  ).catch(() => [false, false, false, false, false])
   return {
     textAppend: supported.then(([textAppend, toolOutputAppend]) =>
       agentSessionTextAppendRequest({ textAppend, toolOutputAppend })
     ),
     promptSuggestions: supported.then(([, , promptSuggestions]) => promptSuggestions === true),
-    liveTextViewer: supported.then(([, , , liveTextViewer]) => liveTextViewer === true)
+    liveTextViewer: supported.then(([, , , liveTextViewer]) => liveTextViewer === true),
+    promptSuggestionComposer: supported.then(
+      ([, , , , promptSuggestionComposer]) => promptSuggestionComposer === true
+    )
   }
 }
 
 export function startStructuredAgentSessionReadTransport(
-  args: Omit<LiveReadArgs, 'readCurrentRequests' | 'subscribe' | 'promptSuggestions'> & {
+  args: Omit<
+    LiveReadArgs,
+    'readCurrentRequests' | 'subscribe' | 'promptSuggestions' | 'promptSuggestionComposer'
+  > & {
     target: RuntimeClientTarget
     /** This reader shows prompt suggestions, so the host should generate them while it reads. */
     showsPromptSuggestions?: boolean
+    /** Reports composer empty/non-empty transitions when opt-in prompt-suggestion fallback is active. */
+    promptSuggestionComposer?: {
+      empty: () => boolean
+      subscribeEmpty: (changed: () => void) => () => void
+    }
     /** Whether a reader draws reply text; only then does a shown window take live text. */
     replyText?: StructuredAgentSessionReplyTextInterest
   }
 ): ReturnType<typeof startStructuredAgentSessionLiveRead> {
-  const { target, showsPromptSuggestions, replyText, ...read } = args
+  const { target, showsPromptSuggestions, promptSuggestionComposer, replyText, ...read } = args
   const asks = target.kind === 'environment' ? environmentSubscribeAsks(target.environmentId) : null
   const viewer = asks?.liveTextViewer ?? true
+  const composerSupported = asks?.promptSuggestionComposer ?? true
   let sendsShownTail = viewer === true
   void Promise.resolve(viewer).then((supported) => (sendsShownTail = supported))
   return startStructuredAgentSessionLiveRead({
@@ -68,6 +86,22 @@ export function startStructuredAgentSessionReadTransport(
     // renderer, so it is asked without a check and the read still opens in the same turn.
     textAppend: asks ? asks.textAppend : LOCAL_TEXT_APPEND,
     ...(showsPromptSuggestions ? { promptSuggestions: asks?.promptSuggestions ?? true } : {}),
+    ...(showsPromptSuggestions && promptSuggestionComposer
+      ? {
+          promptSuggestionComposer: {
+            supported: composerSupported,
+            empty: promptSuggestionComposer.empty,
+            subscribeEmpty: promptSuggestionComposer.subscribeEmpty,
+            setEmpty: (viewerId, empty, seq) =>
+              callStructuredAgentSession(target, 'agentSession.promptSuggestionComposerEmpty', {
+                sessionId: read.sessionId,
+                viewerId,
+                empty,
+                seq
+              })
+          }
+        }
+      : {}),
     coalesce: { visibility: documentViewerVisibility(read.sessionId, () => sendsShownTail) },
     // Only a shown window takes live text; a hidden one gets saves, and the newest text on show.
     liveTextViewer: documentLiveTextViewer(

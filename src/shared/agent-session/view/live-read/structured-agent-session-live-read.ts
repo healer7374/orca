@@ -53,6 +53,9 @@ export function startStructuredAgentSessionLiveRead(args: {
   /** Whether this reader shows prompt suggestions and the host takes the param; a rejection means no. */
   promptSuggestions?: Promise<boolean> | boolean
   liveTextViewer?: Parameters<typeof createStructuredAgentSessionSubscribeAsks>[0]['liveTextViewer']
+  promptSuggestionComposer?: Parameters<
+    typeof createStructuredAgentSessionSubscribeAsks
+  >[0]['promptSuggestionComposer']
   readCurrentRequests: (
     request: AgentSessionCurrentRequestsRead
   ) => Promise<AgentSessionCurrentRequestsPiece>

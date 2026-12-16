@@ -31,9 +31,14 @@ function randomViewerPart(): string {
 const REPORT_RETRIES = 5
 const REPORT_RETRY_MS = 1000
 
-export function createLiveTextViewerReport(
-  viewer: StructuredAgentSessionLiveTextViewer | undefined
-) {
+export type SequencedBooleanReportSource = {
+  read: () => boolean
+  subscribe: (changed: () => void) => () => void
+  subscribeRefresh?: (refresh: () => void) => () => void
+  send: (id: string, value: boolean, seq: number) => Promise<unknown>
+}
+
+export function createSequencedBooleanReport(source: SequencedBooleanReportSource | undefined) {
   const id = `${(viewers++).toString(36)}-${randomViewerPart()}`
   // What the current open's stream holds: null before it is registered, and 'unconfirmed' after a
   // report failed, when the host may hold either state, so the current one is always sent.
@@ -50,24 +55,24 @@ export function createLiveTextViewerReport(
     }
     retry = { timer: null, left: REPORT_RETRIES }
   }
-  const tell = (retrying = false, forceShown = false): void => {
-    if (!viewer || told === null) {
+  const tell = (retrying = false, forceTrue = false): void => {
+    if (!source || told === null) {
       return
     }
-    const shown = viewer.shown()
-    if (forceShown && !shown) {
+    const value = source.read()
+    if (forceTrue && !value) {
       return
     }
-    if (shown === told && !forceShown) {
+    if (value === told && !forceTrue) {
       return
     }
     if (!retrying) {
       cancelRetry()
     }
-    told = shown
+    told = value
     const attempt = retry
-    viewer.setShown(id, shown, ++seq).catch(() => {
-      if (attempt !== retry || told !== shown) {
+    source.send(id, value, ++seq).catch(() => {
+      if (attempt !== retry || told !== value) {
         return
       }
       // Unconfirmed, so the host may still hold either state: say it again, a bounded number of
@@ -84,16 +89,15 @@ export function createLiveTextViewerReport(
       }, wait)
     })
   }
-  const stop = viewer?.subscribeShown(() => tell())
-  const stopRefresh = viewer?.subscribeRefresh?.(() => tell(false, true))
+  const stop = source?.subscribe(() => tell())
+  const stopRefresh = source?.subscribeRefresh?.(() => tell(false, true))
   return {
     id,
-    /** The `shown` state for an open that asks for the viewer, or undefined for one that doesn't. */
-    opening: (asksViewer: boolean): { shown: boolean; seq: number } | undefined => {
+    opening: (asksState: boolean): { value: boolean; seq: number } | undefined => {
       cancelRetry()
       told = null
-      opened = asksViewer && viewer ? viewer.shown() : null
-      return opened === null ? undefined : { shown: opened, seq: ++seq }
+      opened = asksState && source ? source.read() : null
+      return opened === null ? undefined : { value: opened, seq: ++seq }
     },
     registered: (): void => {
       if (opened !== null) {
@@ -108,5 +112,30 @@ export function createLiveTextViewerReport(
       stop?.()
       stopRefresh?.()
     }
+  }
+}
+
+export function createLiveTextViewerReport(
+  viewer: StructuredAgentSessionLiveTextViewer | undefined
+) {
+  const report = createSequencedBooleanReport(
+    viewer
+      ? {
+          read: viewer.shown,
+          subscribe: viewer.subscribeShown,
+          subscribeRefresh: viewer.subscribeRefresh,
+          send: viewer.setShown
+        }
+      : undefined
+  )
+  return {
+    id: report.id,
+    /** The `shown` state for an open that asks for the viewer, or undefined for one that doesn't. */
+    opening: (asksViewer: boolean): { shown: boolean; seq: number } | undefined => {
+      const opened = report.opening(asksViewer)
+      return opened ? { shown: opened.value, seq: opened.seq } : undefined
+    },
+    registered: report.registered,
+    dispose: report.dispose
   }
 }

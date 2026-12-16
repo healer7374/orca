@@ -70,7 +70,10 @@ export class AgentSessionSubscribers {
     send: (subscriber, event) =>
       this.enqueue(subscriber, () => this.frames.emit(subscriber, event())),
     now: () => this.now(),
-    onInterestChanged: (id, wanted) => this.hooks.onPromptSuggestionInterest?.(id, wanted)
+    onInterestChanged: (id, wanted) => this.hooks.onPromptSuggestionInterest?.(id, wanted),
+    onFallbackInterestChanged: (id, wanted) =>
+      this.hooks.onFallbackPromptSuggestionInterest?.(id, wanted),
+    onNativePublished: (id) => this.hooks.onNativePromptSuggestion?.(id)
   })
   readonly contextUsage = new AgentSessionContextUsageDelivery({
     subscribers: (sessionId) => this.subscribers(sessionId),
@@ -129,6 +132,13 @@ export class AgentSessionSubscribers {
     this.bySession.set(input.sessionId, session)
     liveText.noteLiveTextReadersChanged(session)
     this.viewerShows.watch(subscriber, input.onLiveTextShown)
+    input.onPromptSuggestionComposerEmpty?.((empty) => {
+      if (!this.isActive(subscriber) || subscriber.promptSuggestionComposerEmpty === empty) {
+        return
+      }
+      subscriber.promptSuggestionComposerEmpty = empty
+      this.promptSuggestions.reconcile(subscriber.sessionId)
+    })
 
     this.forkMarkers.add(subscriber)
     this.enqueue(subscriber, async () => {

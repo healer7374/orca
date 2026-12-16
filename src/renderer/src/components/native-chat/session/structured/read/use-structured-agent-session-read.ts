@@ -7,7 +7,10 @@ import { notifyStructuredAttentionView } from '@/attention/agent-subject-read-ac
 import { structuredAttentionReadObservation } from '../../attention/structured-attention-read-observation'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { getStructuredAgentSessionReadOwner } from './structured-agent-session-read-owner'
-import { nativeChatShowsPromptSuggestions } from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import {
+  nativeChatShowsPromptSuggestions,
+  nativeChatUsesPromptSuggestionFallback
+} from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import type { StructuredAgentSessionReadSnapshot } from './structured-agent-session-read-owner-contract'
 
 function useReadOwnerSnapshot(
@@ -44,6 +47,9 @@ export function useStructuredAgentSessionRead(args: {
   const showsPromptSuggestions = useAppStoreKey('settings', (settings) =>
     nativeChatShowsPromptSuggestions(settings)
   )
+  const usesPromptSuggestionFallback = useAppStoreKey('settings', (settings) =>
+    nativeChatUsesPromptSuggestionFallback(settings)
+  )
 
   useEffect(() => {
     if (isVisible) {
@@ -55,7 +61,14 @@ export function useStructuredAgentSessionRead(args: {
       })
     }
     return undefined
-  }, [isVisible, owner, environmentId, showsPromptSuggestions, showsReplyText])
+  }, [
+    isVisible,
+    owner,
+    environmentId,
+    showsPromptSuggestions,
+    usesPromptSuggestionFallback,
+    showsReplyText
+  ])
   useEffect(() => {
     const observedCursor = snapshot.state.cursor
     if (!isViewed) {

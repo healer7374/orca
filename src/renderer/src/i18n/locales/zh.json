@@ -114,6 +114,19 @@
         "turnOn": "开启",
         "turnOff": "关闭",
         "toggle": "默认使用聊天界面"
+      },
+      "promptSuggestions": {
+        "saveFailed": "无法保存建议的提示词设置。",
+        "configuredCliAgent": "使用已配置的 CLI 智能体（{{agent}}）",
+        "configuredCliAgentUnknown": "使用已配置的 CLI 智能体",
+        "useChatAgent": "使用聊天智能体",
+        "fallbackTitle": "为 Antigravity 及其他智能体建议后续提示词",
+        "fallbackDescription": "对于不支持原生预测的智能体，在每轮回复结束后通过辅助模型或自定义命令按需发起一次请求。每次建议都会作为一次额外请求计入所选提供方的用量，并可能产生费用。",
+        "customCommandDescription": "自定义命令方案共用此命令。使用 {prompt} 传入输入内容，省略则通过 stdin 传入。",
+        "clearCliArguments": "清除 CLI 参数以使用各聊天的智能体。",
+        "cliArgumentsPlaceholder": "已配置的建议智能体的可选参数",
+        "recipe": "建议的提示词",
+        "recipeDescription": "在不支持原生预测的智能体完成一轮回复后，建议一条简短的后续提示词。"
       }
     },
     "terminal": {
@@ -27196,7 +27209,9 @@
       "patch": "用于生成 PR 详情的当前分支与基准分支的差异",
       "firstPrompt": "此工作区或聊天中的第一个用户请求",
       "assistantMessage": "Orca 可获取的智能体初始回复",
-      "linkedIssue": "与此工作区关联的 GitHub 议题编号。未关联 GitHub 议题时为空（包括关联 GitLab 的工作区）。优先使用带指示的模板：未关联时，单独的“Fixes #{linkedIssue}”会变成“Fixes #”"
+      "linkedIssue": "与此工作区关联的 GitHub 议题编号。未关联 GitHub 议题时为空（包括关联 GitLab 的工作区）。优先使用带指示的模板：未关联时，单独的“Fixes #{linkedIssue}”会变成“Fixes #”",
+      "lastUserPrompt": "发起最近一轮对话的用户消息。",
+      "lastAssistantMessage": "最近一次已完成轮次中的智能体回复。"
     },
     "textGeneration": {
       "errors": {
@@ -27284,7 +27299,10 @@
         "agentCannotGenerateDictationCleanup": "智能体“{{agent}}”不支持听写整理，支持的智能体：{{agents}}，或选择“自定义命令”",
         "agentAccountPrepareFailed": "无法为提交信息生成准备所选智能体账户。",
         "branchNameEmptyAfterSanitization": "生成的分支名称在清理后为空。",
-        "dictationReturnedNoText": "{{agent}} 未返回任何文本。"
+        "dictationReturnedNoText": "{{agent}} 未返回任何文本。",
+        "commandTemplateEmptyPromptSuggestion": "建议的提示词的命令模板为空。",
+        "promptSuggestionAgentUnsupported": "请在“设置 -> 聊天 -> 建议的提示词”中选择支持的智能体。支持的智能体：{{agents}}，或选择“自定义命令”。",
+        "agentCannotGeneratePromptSuggestion": "智能体“{{agent}}”不支持建议的提示词。支持的智能体：{{agents}}，或选择“自定义命令”。"
       },
       "enableSourceControlAi": "请在设置 -> Git 中启用源代码控制 AI",
       "chooseBaseBranch": "请先选择基础分支，再生成",

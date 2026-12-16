@@ -170,6 +170,11 @@ export const AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY =
 export const AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY =
   'agent-session.live-text-viewer.v1' as const
 
+// The host takes `capabilities.promptSuggestionComposer` and `agentSession.promptSuggestionComposerEmpty`
+// so fallback suggestions are requested only when a reader's composer is empty.
+export const AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_RUNTIME_CAPABILITY =
+  'agent-session.prompt-suggestion-composer.v1' as const
+
 // agentSession.subscribe installs the structured host itself, so phones need not await no-op agentSession.hold first.
 export const AGENT_SESSION_SUBSCRIBE_INSTALLS_HOST_RUNTIME_CAPABILITY =
   'agent-session.subscribe-installs-host.v1' as const
@@ -254,6 +259,7 @@ export const AGENT_SESSION_RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
     AGENT_SESSION_TOOL_OUTPUT_APPEND_RUNTIME_CAPABILITY,
     AGENT_SESSION_PROMPT_SUGGESTIONS_RUNTIME_CAPABILITY,
     AGENT_SESSION_LIVE_TEXT_VIEWER_RUNTIME_CAPABILITY,
+    AGENT_SESSION_PROMPT_SUGGESTION_COMPOSER_RUNTIME_CAPABILITY,
     AGENT_SESSION_SUBSCRIBE_INSTALLS_HOST_RUNTIME_CAPABILITY,
     ...(isAgentSessionProviderSwitchReleased()
       ? [

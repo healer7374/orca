@@ -1,3 +1,6 @@
+import { rm } from 'node:fs/promises'
+import { conversationNameTaskPrompt } from '../../../shared/source-control/ai/generation/conversation-name-generation'
+import { PROMPT_SUGGESTION_TASK_INSTRUCTION } from '../../../shared/source-control/ai/generation/prompt-suggestion-generation'
 import { AcpRpcError } from '../transport/acp-errors'
 import type { AcpStructuredConnection } from '../process/acp-structured-connection'
 import { GROK_TEXT_TASK_ENV } from '../../grok/grok-text-task'
@@ -95,4 +98,26 @@ export function rejectAcpTextTaskWork(failed: AbortController): never {
   const error = new AcpRpcError(-32601, 'Tools and user input are unavailable during chat naming')
   failed.abort(error)
   throw error
+}
+
+export function resolveAcpTextTaskPrompt(spec: AcpLaunchSpec, prompt: string): string {
+  const taskPrompt = prompt.trimEnd().endsWith(PROMPT_SUGGESTION_TASK_INSTRUCTION)
+    ? prompt
+    : conversationNameTaskPrompt(prompt)
+  // The text task runs no command, including one quoted in the context.
+  return spec.dialect.escapeContextCommands?.(taskPrompt) ?? taskPrompt
+}
+
+export async function removeAcpTextTaskDir(
+  cwd: string | undefined,
+  logger: AcpStructuredSessionAdapterDeps['logger']
+): Promise<void> {
+  if (!cwd) {
+    return
+  }
+  try {
+    await rm(cwd, { recursive: true, force: true })
+  } catch (error) {
+    logger?.warn('Naming helper files could not be removed', { scope: 'acp-text-task', error })
+  }
 }

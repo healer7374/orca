@@ -1,6 +1,5 @@
-import { conversationNameTaskPrompt } from '../../../shared/source-control/ai/generation/conversation-name-generation'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
@@ -19,6 +18,8 @@ import {
   cleanupGrokTextTaskSession,
   denyAcpTextTaskPermission,
   rejectAcpTextTaskWork,
+  removeAcpTextTaskDir,
+  resolveAcpTextTaskPrompt,
   TASK_ENV_TO_DELETE
 } from './acp-text-task-policy'
 import type { AcpStructuredConnection } from '../process/acp-structured-connection'
@@ -45,8 +46,10 @@ export class AcpTextTasks {
 
   generate = async (input: TextInput): Promise<string | null> => {
     const gate = this.deps.spec.launchGate?.enter(this.shutdown.signal)
+    const baseSignal = gate?.signal ?? this.shutdown.signal
+    const parentSignal = input.signal ? AbortSignal.any([baseSignal, input.signal]) : baseSignal
     let rootExited = Promise.resolve()
-    const task = this.run(input, gate?.signal ?? this.shutdown.signal, (connection) => {
+    const task = this.run(input, parentSignal, (connection) => {
       rootExited = new Promise((resolve) => connection.onExit(() => resolve()))
     })
     this.pending.add(task)
@@ -71,9 +74,7 @@ export class AcpTextTasks {
     observeRoot: (connection: AcpStructuredConnection) => void
   ): Promise<string | null> {
     const { spec } = this.deps
-    const taskPrompt = conversationNameTaskPrompt(input.prompt)
-    // The naming turn runs no command, including one quoted in the first request.
-    const namingPrompt = spec.dialect.escapeContextCommands?.(taskPrompt) ?? taskPrompt
+    const escapedPrompt = resolveAcpTextTaskPrompt(spec, input.prompt)
     const deadlineAt = Date.now() + SOURCE_CONTROL_GENERATION_TIMEOUT_MS
     const deadline = new AbortController()
     const timer = setTimeout(
@@ -104,17 +105,7 @@ export class AcpTextTasks {
       }
       disposed = true
       release()
-      if (!cwd) {
-        return
-      }
-      try {
-        await rm(cwd, { recursive: true, force: true })
-      } catch (error) {
-        this.deps.logger?.warn('Naming helper files could not be removed', {
-          scope: 'acp-text-task',
-          error
-        })
-      }
+      await removeAcpTextTaskDir(cwd, this.deps.logger)
     }
     try {
       signal.throwIfAborted()
@@ -231,7 +222,7 @@ export class AcpTextTasks {
             envToDelete: [...launch.envToDelete, ...TASK_ENV_TO_DELETE]
           },
           cwd,
-          prompt: namingPrompt,
+          prompt: escapedPrompt,
           sessionId,
           signal: taskSignal,
           timeoutMs: Math.max(1, deadlineAt - Date.now())
@@ -266,7 +257,7 @@ export class AcpTextTasks {
       checkCurrent()
       const response = await waitForPromiseWithSignal(
         Promise.race([
-          server.prompt([{ type: 'text', text: namingPrompt }], { promptId, requestId: promptId }),
+          server.prompt([{ type: 'text', text: escapedPrompt }], { promptId, requestId: promptId }),
           terminal.promise
         ]),
         taskSignal
@@ -278,7 +269,7 @@ export class AcpTextTasks {
       completed = true
       return output
     } catch (error) {
-      if (error === stale) {
+      if (error === stale || input.signal?.aborted) {
         return null
       }
       throw error

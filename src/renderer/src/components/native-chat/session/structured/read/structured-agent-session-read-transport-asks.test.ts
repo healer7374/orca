@@ -99,3 +99,106 @@ it('asks for prompt suggestions locally and from a host that takes them, never a
   })
   reads.forEach((transport) => transport.dispose())
 })
+
+it('negotiates promptSuggestionComposer and sends empty transitions only for capable hosts', async () => {
+  let empty = false
+  const listeners = new Set<() => void>()
+  const setEmpty = (next: boolean) => {
+    empty = next
+    listeners.forEach((listener) => listener())
+  }
+  const read = (target: Parameters<typeof startStructuredAgentSessionReadTransport>[0]['target']) =>
+    startStructuredAgentSessionReadTransport({
+      subscribeRetryNow: () => () => {},
+      applyEvent: vi.fn(),
+      applyError: vi.fn(),
+      getCursor: () => null,
+      onContactLost: vi.fn(),
+      onHistoryReadInvalidated: () => undefined,
+      sessionId: 'session-a',
+      target,
+      showsPromptSuggestions: true,
+      promptSuggestionComposer: {
+        empty: () => empty,
+        subscribeEmpty: (changed) => {
+          listeners.add(changed)
+          return () => listeners.delete(changed)
+        }
+      }
+    })
+  mocks.supports.mockImplementation(async (environmentId: string, capabilities: string[]) =>
+    capabilities.map(
+      (capability) =>
+        environmentId === 'env-new' &&
+        (capability === 'agent-session.prompt-suggestions.v1' ||
+          capability === 'agent-session.prompt-suggestion-composer.v1')
+    )
+  )
+  mocks.call.mockResolvedValue({ ok: true })
+  const reads = [
+    read({ kind: 'local' }),
+    read({ kind: 'environment', environmentId: 'env-new' }),
+    read({ kind: 'environment', environmentId: 'env-old' })
+  ]
+  await vi.waitFor(() => expect(attempts).toHaveLength(3))
+
+  const asked = Object.fromEntries(
+    mocks.subscribe.mock.calls.map(([target, params]) => [target.environmentId ?? 'local', params])
+  )
+  expect(asked).toEqual({
+    local: {
+      sessionId: 'session-a',
+      capabilities: {
+        promptSuggestions: 1,
+        textAppend: 1,
+        toolOutputAppend: 1,
+        liveTextViewer: { id: expect.any(String), shown: true, seq: 1 },
+        promptSuggestionComposer: { id: expect.any(String), empty: false, seq: 1 }
+      }
+    },
+    'env-new': {
+      sessionId: 'session-a',
+      capabilities: {
+        promptSuggestions: 1,
+        promptSuggestionComposer: { id: expect.any(String), empty: false, seq: 1 }
+      }
+    },
+    'env-old': { sessionId: 'session-a' }
+  })
+
+  // Opening frame marks streams registered before subsequent composer transitions report over RPC.
+  attempts.forEach((attempt) => {
+    attempt.closed.resolve({ unsubscribe: attempt.unsubscribe })
+    attempt.onEvent({
+      type: 'batch',
+      sessionId: 'session-a',
+      batch: {
+        cursor: { epoch: 'e1', sequence: 1 },
+        items: [],
+        removedItemIds: [],
+        submissions: []
+      },
+      fence: 1,
+      hostNow: 1
+    })
+  })
+  setEmpty(true)
+  await vi.waitFor(() =>
+    expect(mocks.call).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'agentSession.promptSuggestionComposerEmpty',
+      expect.objectContaining({ sessionId: 'session-a', empty: true, seq: 2 })
+    )
+  )
+  expect(mocks.call).toHaveBeenCalledWith(
+    { kind: 'environment', environmentId: 'env-new' },
+    'agentSession.promptSuggestionComposerEmpty',
+    expect.objectContaining({ sessionId: 'session-a', empty: true, seq: 2 })
+  )
+  expect(mocks.call).not.toHaveBeenCalledWith(
+    { kind: 'environment', environmentId: 'env-old' },
+    'agentSession.promptSuggestionComposerEmpty',
+    expect.anything()
+  )
+  reads.forEach((transport) => transport.dispose())
+})

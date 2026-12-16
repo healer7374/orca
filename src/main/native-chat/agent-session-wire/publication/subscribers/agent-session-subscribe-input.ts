@@ -36,6 +36,10 @@ export type AgentSessionSubscribeInput = {
   snapshotCatchUp?: boolean
   /** The reader shows prompt suggestions on screen; only these receive them or keep them generated. */
   showsPromptSuggestions?: boolean
+  /** Initial empty/non-empty composer state reported by this subscriber for fallback gating. */
+  promptSuggestionComposerEmpty?: boolean
+  /** Hands the stream a setter for when its composer switches between empty and non-empty. */
+  onPromptSuggestionComposerEmpty?: (set: (empty: boolean) => void) => void
   /** Whether this stream's append transport holds a row's text; live rows go only where it does.
    *  Null once the row's turn ended and its base was let go of. */
   holdsTextBase?: (itemId: string) => boolean | null
@@ -65,6 +69,7 @@ export type Subscriber = {
   /** The fence of a snapshot whose capture was abandoned; the next delivery sends it, not a batch. */
   owedSnapshotFence?: number
   showsPromptSuggestions?: boolean
+  promptSuggestionComposerEmpty?: boolean
   /** The current-work view the last frame's fields were read under
    *  (`StructuredAgentSessionCurrentWork.viewKey`); a change with no row still owes a frame. */
   workView?: string
@@ -101,5 +106,9 @@ export type AgentSessionSubscribersHooks = SubscriberFieldHooks & {
   readWorkFrame?: StructuredAgentSessionWorkFrameReader
   /** The session gained its first, or lost its last, subscriber that shows prompt suggestions. */
   onPromptSuggestionInterest?: (sessionId: string, wanted: boolean) => void
+  /** Fallback prompt-suggestion interest (also requires an empty composer where reported). */
+  onFallbackPromptSuggestionInterest?: (sessionId: string, wanted: boolean) => void
+  /** Called when a provider emits a non-null native prompt suggestion. */
+  onNativePromptSuggestion?: (sessionId: string) => void
   now?: () => number
 }

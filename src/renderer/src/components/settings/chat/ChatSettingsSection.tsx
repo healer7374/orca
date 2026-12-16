@@ -1,3 +1,4 @@
+import { useCallback, useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AppearanceChatSection } from '../appearance/chat/AppearanceChatSection'
 import { ChatBehaviorSetting } from './ChatBehaviorSetting'
@@ -49,6 +50,31 @@ export function ChatSettingsSection({
 }): React.JSX.Element {
   const t = useTranslate()
   const query = useAppStoreKey('settingsSearchQuery')
+  const dirtyRef = useRef({ promptSuggestion: false, chatNaming: false })
+  const [dirtyByEditor, setDirtyByEditor] = useState({
+    promptSuggestion: false,
+    chatNaming: false
+  })
+  const reportDirty = useCallback(
+    (editor: 'promptSuggestion' | 'chatNaming', dirty: boolean) => {
+      if (dirtyRef.current[editor] === dirty) {
+        return
+      }
+      const next = { ...dirtyRef.current, [editor]: dirty }
+      dirtyRef.current = next
+      setDirtyByEditor(next)
+      onChatPromptDirtyChange?.(next.promptSuggestion || next.chatNaming)
+    },
+    [onChatPromptDirtyChange]
+  )
+  const onPromptSuggestionDirtyChange = useCallback(
+    (dirty: boolean) => reportDirty('promptSuggestion', dirty),
+    [reportDirty]
+  )
+  const onChatNamingDirtyChange = useCallback(
+    (dirty: boolean) => reportDirty('chatNaming', dirty),
+    [reportDirty]
+  )
   const title = t('settings.appearance.chat.title', 'Chat UI')
   const appearanceTitle = t('auto.components.settings.Settings.2b4474780a', 'Appearance')
   const launchEntries = getChatLaunchEntriesByKey(t)
@@ -118,8 +144,12 @@ export function ChatSettingsSection({
           <ChatBehaviorSetting
             settings={settings}
             updateSettings={updateSettings}
+            writeSourceControlAiSettings={writeSourceControlAiSettings}
             hostScope={hostScope}
-            forceVisible={showAllBehavior}
+            onPromptSuggestionDirtyChange={onPromptSuggestionDirtyChange}
+            promptSuggestionDirty={dirtyByEditor.promptSuggestion}
+            promptSuggestionDiscardSignal={chatPromptDiscardSignal}
+            forceVisible={showAllBehavior || dirtyByEditor.promptSuggestion}
           />
           {showDesktopOnlySettings ? (
             <ChatNamingSetting
@@ -128,10 +158,8 @@ export function ChatSettingsSection({
               updateSettings={updateSettings}
               writeSourceControlAiSettings={writeSourceControlAiSettings}
               hostScope={hostScope}
-              onDirtyChange={onChatPromptDirtyChange}
-              forceVisible={
-                matchesSettingsSearch(query, [{ title }]) || hasUnsavedChatPromptChanges
-              }
+              onDirtyChange={onChatNamingDirtyChange}
+              forceVisible={matchesSettingsSearch(query, [{ title }]) || dirtyByEditor.chatNaming}
             />
           ) : null}
         </>

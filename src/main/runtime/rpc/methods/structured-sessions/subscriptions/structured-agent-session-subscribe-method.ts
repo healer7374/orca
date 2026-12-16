@@ -20,6 +20,10 @@ import {
   liveTextViewerKey,
   registerLiveTextViewer
 } from './structured-agent-session-live-text-viewers'
+import {
+  promptSuggestionComposerKey,
+  registerPromptSuggestionComposer
+} from './structured-agent-session-prompt-suggestion-composers'
 
 export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
   name: 'agentSession.subscribe',
@@ -36,12 +40,18 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
     // A stream reads; it never keeps an agent alive or starts one.
     let dispose = (): void => {}
     let releaseViewer = (): void => {}
+    let releaseComposer = (): void => {}
     const viewer =
       capabilities?.liveTextViewer !== undefined
         ? liveTextViewerKey(params.sessionId, capabilities.liveTextViewer.id)
         : undefined
+    const composer =
+      capabilities?.promptSuggestionComposer !== undefined
+        ? promptSuggestionComposerKey(params.sessionId, capabilities.promptSuggestionComposer.id)
+        : undefined
     const stream = bindStructuredAgentSessionStream(ctx, subscriptionId, () => {
       releaseViewer()
+      releaseComposer()
       dispose()
     })
     if (stream.isClosed()) {
@@ -98,6 +108,18 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
             }
           }
         : {}),
+      ...(composer
+        ? {
+            promptSuggestionComposerEmpty: capabilities?.promptSuggestionComposer?.empty === true,
+            onPromptSuggestionComposerEmpty: (set: (empty: boolean) => void) => {
+              releaseComposer = registerPromptSuggestionComposer(
+                composer,
+                capabilities?.promptSuggestionComposer?.seq ?? 0,
+                set
+              )
+            }
+          }
+        : {}),
       // Every phone's app, whatever its version, ends a stream over a frame its bridge cannot carry.
       ...(ctx.clientKind === 'mobile'
         ? {
@@ -108,6 +130,7 @@ export const STRUCTURED_AGENT_SESSION_SUBSCRIBE_METHOD = defineStreamingMethod({
     })
     if (stream.isClosed()) {
       releaseViewer()
+      releaseComposer()
       dispose()
       return
     }
