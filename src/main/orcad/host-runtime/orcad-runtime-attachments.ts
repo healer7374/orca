@@ -135,6 +135,13 @@ export async function startOrcadManagedRuntimeReleases(runtime: OrcaRuntimeServi
     await import('../../runtime/rpc/methods/host-management/managed-runtime-install')
   reclaimManagedRuntimeReleasesAtLaunch(runtime)
   startManagedRuntimeAutoUpdates()
+  void import('../../skills/bundled-skill-install/startup-default-bundled-skills')
+    .then(({ ensureStartupDefaultGlobalBundledSkills }) =>
+      ensureStartupDefaultGlobalBundledSkills(runtime)
+    )
+    .catch((error: unknown) => {
+      console.warn('[skills] Failed to ensure default global bundled skills:', error)
+    })
 }
 
 export async function maintainOrcadOrchestrationDbAtQuit(

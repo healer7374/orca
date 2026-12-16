@@ -75,7 +75,10 @@ export function scheduleDeferredMaintenance(
   store: Store,
   deps: {
     paths: { userData: string }
-    native: { afterFirstWindowShown(task: () => void, fallbackMs: number): void }
+    native: {
+      afterFirstWindowShown(task: () => void, fallbackMs: number): void
+      isQuitting?: () => boolean
+    }
   },
   releaseProviderMaintenance: () => void
 ): void {
@@ -134,6 +137,15 @@ export function scheduleDeferredMaintenance(
       .then(({ pruneDesktopOrcadArtifactCache }) => pruneDesktopOrcadArtifactCache(paths.userData))
       .catch((error) => {
         console.warn('[orcad-artifacts] Failed to bound the slot cache:', error)
+      })
+  })
+  afterFirstWindow(() => {
+    void import('../skills/bundled-skill-install/startup-default-bundled-skills')
+      .then(({ ensureStartupDefaultGlobalBundledSkills }) =>
+        ensureStartupDefaultGlobalBundledSkills(runtime, { isQuitting: native.isQuitting })
+      )
+      .catch((error) => {
+        console.warn('[skills] Failed to ensure default global bundled skills:', error)
       })
   })
   // The startup pass ran before browser sessions and any window existed, so `browser-cookies` paused.

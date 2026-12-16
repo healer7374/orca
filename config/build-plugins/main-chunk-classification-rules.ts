@@ -93,6 +93,7 @@ export const DESKTOP_DEFERRED_STARTUP_ROOT_SUFFIXES = [
   '/src/main/ipc/memory.ts',
   '/src/main/avatar-generation/avatar-generation-ipc.ts',
   '/src/main/runtime/integrations/skill/runtime-bundled-skill-install.ts',
+  '/src/main/skills/bundled-skill-install/startup-default-bundled-skills.ts',
   '/src/main/runtime/rpc/methods/bots-list.ts',
   '/src/main/runtime/rpc/methods/bot-groups.ts',
   '/src/main/runtime/rpc/methods/bots-access.ts',
